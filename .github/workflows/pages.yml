@@ -1,0 +1,34 @@
+name: Publish index.html to Pages
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download and verify index.html
+        if: ${{ hashFiles('index.html') == '' }}
+        env:
+          STAGE_URL: https://raw.githubusercontent.com/fanmonan/tmp-pages-stage-1798518774/main/index.html
+          EXPECT_SHA256: ba4e1bc78d116ca47ad7630e9760afde2f89b2c066e7ea758cd8b31999aef33d
+        run: |
+          curl -fsSL --retry 3 --retry-delay 3 "$STAGE_URL" -o index.html
+          echo "$EXPECT_SHA256  index.html" | sha256sum -c -
+          touch .nojekyll
+
+      - name: Commit verified files to main
+        if: ${{ hashFiles('index.html') == '' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html .nojekyll
+          git commit -m "Add verified index.html and .nojekyll"
+          git push
